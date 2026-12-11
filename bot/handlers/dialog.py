@@ -15,6 +15,7 @@ from bot.handlers.agents import generator
 from bot.handlers.course_selection import router as course_selection_router
 from bot.fsm.states import CourseSearch
 from bot.services.course_descriptions import search_course_by_name, format_course_info, get_course_price_info, get_course_description
+from bot.config import load_config
 from bot.services.sheets import update_user_row
 from aiogram.types import InputFile
 import asyncio
@@ -27,19 +28,22 @@ router = Router()
 router.include_router(generator.router)
 router.include_router(course_selection_router)
 
-# --- ВРЕМЕННЫЙ ОБРАБОТЧИК ДЛЯ ВЫЯВЛЕНИЯ CHAT ID ---
+# --- Helper: /chatid prints the current chat ID (use it for APPLICATION_CHAT_ID) ---
 @router.message(Command("chatid"))
 async def print_chat_id(message: Message):
     chat_id = message.chat.id
     await message.answer(f"Chat ID этого чата: {chat_id}")
     print(f"[DEBUG] Chat ID: {chat_id}")
     return  # Не даём другим обработчикам срабатывать на эту команду
-# --- КОНЕЦ ВРЕМЕННОГО ОБРАБОТЧИКА ---
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-APPLICATION_CHAT_ID = -1001234567890
+_config = load_config()
+# Chat where new applications are sent (APPLICATION_CHAT_ID in .env)
+APPLICATION_CHAT_ID = _config.APPLICATION_CHAT_ID
+# Chat for "call a manager" requests (MANAGER_CHAT_ID in .env)
+MANAGER_CHAT_ID = _config.MANAGER_CHAT_ID or _config.APPLICATION_CHAT_ID
 
 last_user_messages: Dict[int, float] = {}
 
@@ -135,7 +139,8 @@ async def schedule_followup(message: Message, state: FSMContext, delay_minutes=6
             await state.update_data(followup_sent=True)
 
 # --- Команда для отправки сообщений пользователям от лица бота (только для админа) ---
-ADMIN_IDS = [123456789, 123456789]  # Список Telegram user_id, которым разрешено отправлять сообщения от лица бота
+# Telegram user IDs allowed to message users on behalf of the bot (ADMINS in .env)
+ADMIN_IDS = _config.ADMINS
 
 @router.message(Command("sendto"))
 async def send_to_user(message: Message):
@@ -817,10 +822,10 @@ async def process_question(message: Message, state: FSMContext):
         except Exception as e:
             logger.warning(f"Не удалось отправить лог в чат истории: {e}")
 
-        # Если пользователь просил менеджера — отправлять заявку только в чат -1002657713491
+        # Requests for a manager go to the managers chat (MANAGER_CHAT_ID in .env)
         if role == "teacher":
             try:
-                await message.bot.send_message(-1002657713491, f"Заявка менеджеру от пользователя {message.from_user.id} (@{message.from_user.username or '—'})", parse_mode="Markdown")
+                await message.bot.send_message(MANAGER_CHAT_ID, f"Заявка менеджеру от пользователя {message.from_user.id} (@{message.from_user.username or '—'})", parse_mode="Markdown")
             except Exception as e:
                 logger.warning(f"Не удалось отправить заявку менеджеру: {e}")
 
@@ -1038,7 +1043,7 @@ async def handle_followup_manager(callback: CallbackQuery, state: FSMContext):
         f"• Имя: {escape_markdown(user.full_name)}\n"
         f"• Username: @{escape_markdown(user.username) if user.username else '—'}"
     )
-    await callback.message.bot.send_message(-1002657713491, msg, parse_mode="Markdown")
+    await callback.message.bot.send_message(MANAGER_CHAT_ID, msg, parse_mode="Markdown")
     await callback.message.answer("Отлично! 😊 Менеджер свяжется с вами в ближайшее время и поможет с выбором курса.")
     await state.update_data(manager_request=True)
     # --- Запись в Google Sheets ---
