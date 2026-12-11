@@ -1,5 +1,5 @@
 # Python
-_pycache__/
+
 __pycache__/
 *.pyc
 *.pyo
@@ -36,3 +36,4 @@ logs/
 *.temp
 .DS_Store
 Thumbs.db
+.venv/

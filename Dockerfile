@@ -1,14 +1,14 @@
 FROM python:3.12-slim
 
-# рабочая директория внутри контейнера
+# Working directory
 WORKDIR /app
 
-# сначала зависимости, чтобы не пересобирать по каждому изменению кода
+# Install dependencies first to reuse the layer cache
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# копируем весь проект внутрь контейнера
+# Copy the project
 COPY . .
 
-# запускаем бота через модуль
+# Start the bot
 CMD ["python", "-m", "bot.main"]
