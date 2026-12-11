@@ -1,131 +1,105 @@
-# Codim.online — Telegram-бот-консультант по курсам программирования
+# Codim.online Course Consultant Bot (RAG)
 
-Умный Telegram-бот, который помогает родителям, детям и преподавателям подобрать курс программирования в школе **Codim.online**.  
-Под капотом — GPT-4o, векторная база знаний по всем курсам, правила подбора по возрасту и опыту и интеграция с Google Sheets.
-Протестировать: https://t.me/codimonlinebot
+A Telegram consultant for the online programming school **Codim.online**. Parents, kids and teachers describe their situation in free text ("my son is 10, loves Minecraft, never coded before") and the bot recommends specific courses, explains why they fit, links to demo lessons and shows pricing. Answers are grounded in a vector knowledge base of the school's courses.
 
----
+Try it: [@codimonlinebot](https://t.me/codimonlinebot)
 
-## 🎯 Что умеет бот
+<p>
+  <img width="320" alt="Screenshot 1" src="https://github.com/user-attachments/assets/74113b9d-2491-49c1-8852-54442487f29b" />
+  <img width="320" alt="Screenshot 2" src="https://github.com/user-attachments/assets/1509866c-eb05-485c-983f-ae89d9b22600" />
+</p>
 
-### Для родителей и учеников
+## Features
 
-- Понимает свободный текст на русском:  
-  «Сыну 10 лет, любит Minecraft, раньше ничего не программировал — что посоветуете?»
-- Учитывает:
-  - возраст ребёнка;
-  - есть ли опыт в программировании;
-  - чем занимался раньше (Scratch, Python и т.д.);
-  - интересы: игры, ИИ, Telegram-боты, 3D, дизайн, роботы и др.
-- Подбирает конкретные курсы с объяснениями:
-  - название курса;
-  - короткое описание «по-человечески»;
-  - чем курс полезен ребёнку;
-  - сколько уроков;
-  - для какого возраста и уровня.
-- Отдаёт прямые ссылки:
-  - на страницу курса на сайте `codim.online`;
-  - на демо-уроки на платформе.
-- Показывает тарифы:
-  - подписка на 30 дней;
-  - PRO-доступ на 240 дней;
-  - индивидуальные занятия (если есть для курса).
-- Может быстро рассказать:
-  - структуру программы;
-  - пример проектов в рамках курса;
-  - чем один курс отличается от другого (Scratch vs Minecraft vs Roblox и т.п.).
+**For parents and students**
+- Understands free-form Russian text and extracts age, prior experience (Scratch, Python…) and interests (games, AI, bots, 3D, design, robotics)
+- Recommends concrete courses with a plain-language description, benefits, number of lessons and target age / level
+- Direct links to course pages and demo lessons, subscription and PRO pricing
+- Compares courses (e.g. Scratch vs Minecraft vs Roblox) and explains the programme structure
 
-### Для преподавателей
+**For teachers**
+- Separate "I'm a teacher" mode: group age, students' level, desired stack
+- Suggests ready-made courses and teaching materials for offline and online classes
+- Consultation requests are sent to managers
 
-Отдельный режим **«👨‍🏫 Я преподаватель»**:
+**Under the hood**
+- Retrieval-augmented generation: course descriptions are split by headers, embedded with OpenAI embeddings and stored in a FAISS index; relevant chunks are injected into GPT-4o prompts
+- Rule-based filters by age and experience on top of semantic search
+- aiogram FSM for multi-step dialogs, follow-up reminders, manager hand-off
+- Dialog logs and applications are mirrored to a private Telegram chat; optional Google Sheets export
 
-- Задаёт вопросы про:
-  - возраст группы;
-  - опыт учеников;
-  - желаемый стек (игры, Python, ИИ, 3D и т.д.).
-- Подбирает:
-  - готовые курсы и методические материалы;
-  - варианты для очных и онлайн-занятий;
-  - курсы «для учителя» (готовые методики + видеоуроки).
-- Показывает:
-  - демо-материалы;
-  - тарифы для преподавателей;
-  - ссылки на страницы с методиками.
-- Может оформить запрос на консультацию — данные улетают менеджеру в таблицу.
+## Architecture
 
-### Интеллект и база знаний
+```
+user message ─► aiogram FSM ─► intent: parent / teacher / question
+                                   │
+          FAISS retriever ◄── courses knowledge base (bot/docs/courses_table.txt)
+                                   │ top-k chunks + age/experience rules
+                                   ▼
+                    GPT-4o prompt (bot/prompts/*.md) ─► answer with links and prices
+                                   │
+                 log / application ─► managers chat (+ Google Sheets)
+```
 
-- Использует **GPT-4o** через `openai` (клиент `AsyncOpenAI`).
-- Работает не «вслепую», а на основе реальной базы знаний школы:
-  - все курсы описаны в `bot/docs/courses_table.txt`;
-  - тексты режутся на чанки и индексируются в **FAISS**;
-  - semantic search делается через **LangChain**.
-- Функция `search_knowledge()`:
-  - ищет релевантные куски по запросу пользователя;
-  - фильтрует курсы по возрасту и опыту (`is_course_suitable`);
-  - отдаёт боту готовый контекст для GPT.
-- Система промптов:
-  - `bot/prompts/generator.md` — консультант по подбору курсов;
-  - `bot/prompts/course_selection.md` — красивое оформление рекомендаций;
-  - `generate_summary()` — короткое резюме диалога для менеджера.
+## Tech stack
 
----
+Python 3.12, aiogram 3, OpenAI API (GPT-4o, embeddings), LangChain, FAISS, gspread, Docker.
 
-## 🧠 Логика подбора курсов
+## Run locally
 
-В `bot/services/course_logic.py` описан набор **правил подбора**:
+```bash
+git clone https://github.com/prokhorzsk/Online-school_manager_bot.git
+cd Online-school_manager_bot
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env               # set BOT_TOKEN and OPENAI_API_KEY
+python -m bot.main
+```
 
-- Разные правила для возрастов: 5–7, 7–9, 9–12, 12+.
-- Отдельные правила по интересам:
-  - ИИ (`ai`) → сначала Python, потом курсы по ИИ и Telegram-ботам;
-  - Telegram-боты (`tg_bots`);
-  - игры (`games`) → Minecraft, Roblox, Unity;
-  - 3D (`3d`) → Tinkercad, Arduino;
-  - роботы (`robots`) → Arduino / Python;
-  - языки программирования (`langs`) и др.
-- Правила учитывают:
-  - опыт («без опыта» / «есть опыт»);
-  - стек («Scratch», «Python», «langs» и т.д.).
+The FAISS index is already built and stored in `bot/data/knowledge_chunks.db/`. After editing `bot/docs/courses_table.txt` rebuild it:
 
-Результат: бот выдаёт не случайные курсы, а **осмысленный набор** вариантов, который соответствует возрасту, опыту и интересам ребёнка.
+```bash
+python -c "from bot.services.search_engine import create_vector_db; create_vector_db()"
+```
 
----
+Google Sheets export is optional: put a service account key at `bot/services/credentials.json` and fill in the sheet IDs in `.env`.
 
-## 📊 Интеграция с Google Sheets
+### Docker
 
-Модуль `bot/services/sheets.py`:
+```bash
+docker build -t codim-bot .
+docker run --env-file .env codim-bot
+```
 
-- Подключение по сервисному аккаунту (`gspread` + `google-auth`).
-- Работа с несколькими таблицами:
-  - основная таблица пользователей;
-  - таблица курсов;
-  - таблица тарифов.
-- Возможности:
-  - поиск строк по `Username` и `ID`;
-  - обновление истории переписки («История переписки»);
-  - запись резюме диалога;
-  - фиксация заявок от преподавателей и родителей.
+## Configuration
 
-Преимущество: менеджер видит в таблице **готовое резюме диалога** + все нужные контакты и может быстро выйти на связь.
+| Variable | Description |
+|---|---|
+| `BOT_TOKEN` | Bot token from [@BotFather](https://t.me/BotFather) |
+| `OPENAI_API_KEY` | OpenAI API key (chat + embeddings) |
+| `ADMINS` | Telegram IDs allowed to use `/sendto` |
+| `APPLICATION_CHAT_ID` | Chat for dialog logs and applications (`/chatid` prints the ID of a chat) |
+| `MANAGER_CHAT_ID` | Chat for "call a manager" requests |
+| `CREDENTIALS_PATH`, `MAIN_SHEET_ID`, `COURSES_SHEET_ID`, `TARIFFS_SHEET_ID` | Optional Google Sheets integration |
 
----
+## Project structure
 
-## 🧩 Технические преимущества
+```
+bot/
+  main.py                     # entry point
+  config.py                   # settings from .env
+  handlers/                   # dialog, course selection, generator agent
+  services/
+    search_engine.py          # FAISS retriever and course filters
+    gpt_engine.py             # OpenAI client
+    course_logic.py, course_descriptions.py
+    sheets.py                 # Google Sheets export
+  prompts/                    # system prompts
+  docs/courses_table.txt      # knowledge base source
+  data/knowledge_chunks.db/   # FAISS index
+```
 
-- **Современный стек:**
-  - `Python 3.12`;
-  - `aiogram 3` с FSM;
-  - `openai` (GPT-4o);
-  - `langchain` + `FAISS` для векторного поиска;
-  - `gspread` + `google-auth` для Google Sheets.
+## License
 
-
-
-## Лицензия
-
-Код этого проекта является проприетарным. Запрещены копирование, распространение, модификация и использование частей кода в других проектах без моего письменного разрешения. Подробности см. в файле [LICENSE](LICENSE.md).
-
-
-<img width="646" height="958" alt="изображение" src="https://github.com/user-attachments/assets/74113b9d-2491-49c1-8852-54442487f29b" />
-
-<img width="646" height="958" alt="изображение" src="https://github.com/user-attachments/assets/1509866c-eb05-485c-983f-ae89d9b22600" />
+Source-available for portfolio review — see [LICENSE.md](LICENSE.md).
