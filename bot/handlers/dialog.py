@@ -825,7 +825,7 @@ async def process_question(message: Message, state: FSMContext):
         # Requests for a manager go to the managers chat (MANAGER_CHAT_ID in .env)
         if role == "teacher":
             try:
-                await message.bot.send_message(MANAGER_CHAT_ID, f"Заявка менеджеру от пользователя {message.from_user.id} (@{message.from_user.username or '—'})", parse_mode="Markdown")
+                await message.bot.send_message(MANAGER_CHAT_ID, f"Заявка менеджеру от пользователя {message.from_user.id} (@{message.from_user.username or '—'})", parse_mode=None)  # plain text: no markup injection via usernames
             except Exception as e:
                 logger.warning(f"Не удалось отправить заявку менеджеру: {e}")
 
