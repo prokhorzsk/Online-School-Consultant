@@ -48,8 +48,8 @@ Python 3.12, aiogram 3, OpenAI API (GPT-4o, embeddings), LangChain, FAISS, gspre
 ## Run locally
 
 ```bash
-git clone https://github.com/prokhorzsk/Online-school_manager_bot.git
-cd Online-school_manager_bot
+git clone https://github.com/prokhorzsk/Online-School-Consultant.git
+cd Online-School-Consultant
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -71,6 +71,14 @@ Google Sheets export is optional: put a service account key at `bot/services/cre
 docker build -t codim-bot .
 docker run --env-file .env codim-bot
 ```
+
+## Security
+
+- **Anti-flood middleware** (`bot/throttling.py`): per-user rate limit and a 2,000-character cap on messages that go into GPT prompts — protects the OpenAI budget from spam and prompt stuffing; admins are exempt
+- **Admin-only `/sendto`** checks the sender against `ADMINS`
+- **No markup injection**: messages with user-supplied names are sent to the managers' chat as plain text or with escaped Markdown
+- **Secrets** (bot token, OpenAI key, Google credentials) only in environment variables
+- Tests: `pytest tests/`
 
 ## Configuration
 
